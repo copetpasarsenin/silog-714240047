@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../data/data_contoh.dart';
 import '../data/preferensi.dart';
+import '../data/stok_repository.dart';
 import '../main.dart' show modeGelap;
 import '../model/pengiriman.dart';
 import '../widget/kartu_pengiriman.dart';
 import 'detail_pengiriman_page.dart';
 import 'form_pengiriman_page.dart';
 import 'order_page.dart';
+import 'pindai_page.dart';
 import 'stok_page.dart';
 
 class DaftarPengirimanPage extends StatefulWidget {
@@ -62,6 +64,23 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
     );
   }
 
+  Future<void> _bukaPindai() async {
+    final hasil = await Navigator.push<List<String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const PindaiPage()),
+    );
+    if (hasil == null || hasil.isEmpty) return;
+    final gudang = await Preferensi().ambilGudangTerakhir();
+    final jumlah = await StokRepository.instance.tambahDariPindai(
+      hasil,
+      kodeGudang: gudang,
+    );
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$jumlah kode barang ditambahkan ke stok $gudang')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     const opsi = ['Semua', 'Menunggu Pickup', 'Dalam Perjalanan', 'Diterima'];
@@ -93,6 +112,11 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
               context,
               MaterialPageRoute(builder: (_) => const StokPage()),
             ),
+          ),
+          IconButton(
+            tooltip: 'Pindai Kode Barang',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: _bukaPindai,
           ),
           IconButton(
             tooltip: 'Order Layanan Web',

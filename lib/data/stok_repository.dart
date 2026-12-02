@@ -91,6 +91,58 @@ class StokRepository {
     return daftar.fold<int>(0, (a, s) => a + s.jumlah);
   }
 
+  /// Memecah hasil pindai berformat `kode;nama` (fallback kode saja jika tanpa `;`).
+  static ({String kodeBarang, String namaBarang})? parseHasilPindai(
+    String mentah,
+  ) {
+    final teks = mentah.trim();
+    if (teks.isEmpty) return null;
+    final pemisah = teks.indexOf(';');
+    if (pemisah == -1) {
+      return (kodeBarang: teks, namaBarang: teks);
+    }
+    final kode = teks.substring(0, pemisah).trim();
+    if (kode.isEmpty) return null;
+    final nama = teks.substring(pemisah + 1).trim();
+    return (kodeBarang: kode, namaBarang: nama.isEmpty ? kode : nama);
+  }
+
+  /// Menambah 1 unit stok untuk setiap kode terpindai pada gudang aktif.
+  Future<int> tambahDariPindai(
+    List<String> hasilPindai, {
+    required String kodeGudang,
+  }) async {
+    var terproses = 0;
+    for (final mentah in hasilPindai) {
+      final parsed = parseHasilPindai(mentah);
+      if (parsed == null) continue;
+      final semua = await ambilSemua(kodeGudang: kodeGudang);
+      final kodeAtas = parsed.kodeBarang.toUpperCase();
+      Stok? ada;
+      for (final item in semua) {
+        if (item.kodeBarang.toUpperCase() == kodeAtas) {
+          ada = item;
+          break;
+        }
+      }
+      if (ada != null) {
+        await perbarui(ada.salinDengan(jumlah: ada.jumlah + 1));
+      } else {
+        await simpan(
+          Stok(
+            kodeBarang: parsed.kodeBarang,
+            namaBarang: parsed.namaBarang,
+            kodeGudang: kodeGudang,
+            jumlah: 1,
+            diperbaruiPada: DateTime.now(),
+          ),
+        );
+      }
+      terproses++;
+    }
+    return terproses;
+  }
+
   Future<void> kosongkan() async {
     final db = await _database;
     await _store.delete(db);

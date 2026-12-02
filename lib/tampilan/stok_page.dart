@@ -4,6 +4,7 @@ import '../data/preferensi.dart';
 import '../data/stok_repository.dart';
 import '../model/stok.dart';
 import 'form_stok_page.dart';
+import 'pindai_page.dart';
 
 class StokPage extends StatefulWidget {
   final StokRepository? repository;
@@ -78,6 +79,20 @@ class _StokPageState extends State<StokPage> {
     );
   }
 
+  Future<void> _bukaPindai() async {
+    final hasil = await Navigator.push<List<String>>(
+      context,
+      MaterialPageRoute(builder: (_) => const PindaiPage()),
+    );
+    if (hasil == null || hasil.isEmpty) return;
+    final jumlah = await _repo.tambahDariPindai(hasil, kodeGudang: _gudang);
+    await _muat();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('$jumlah kode barang ditambahkan ke stok $_gudang')),
+    );
+  }
+
   Future<void> _ubahJumlah(Stok stok, int delta) async {
     final baru = stok.jumlah + delta;
     if (baru < 0) return;
@@ -121,6 +136,11 @@ class _StokPageState extends State<StokPage> {
       appBar: AppBar(
         title: Text('Stok Gudang $_gudang'),
         actions: [
+          IconButton(
+            tooltip: 'Pindai Kode Barang',
+            icon: const Icon(Icons.qr_code_scanner),
+            onPressed: _bukaPindai,
+          ),
           PopupMenuButton<String>(
             tooltip: 'Pilih gudang',
             icon: const Icon(Icons.warehouse_outlined),
