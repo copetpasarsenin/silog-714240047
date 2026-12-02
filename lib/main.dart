@@ -1,51 +1,44 @@
 import 'package:flutter/material.dart';
 
-void main() {
-  runApp(const MyApp());
+import 'data/preferensi.dart';
+import 'tampilan/daftar_pengiriman_page.dart';
+
+/// Mode gelap aktif; nilai awal dibaca dari shared_preferences.
+final modeGelap = ValueNotifier<bool>(false);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  modeGelap.value = await Preferensi().modeGelap();
+  runApp(const SiLogApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+ThemeData _tema(Brightness brightness) => ThemeData(
+  useMaterial3: true,
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: const Color(0xFF1B5E20),
+    brightness: brightness,
+  ),
+  cardTheme: CardThemeData(
+    elevation: 1,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+  ),
+  appBarTheme: const AppBarTheme(centerTitle: true),
+);
+
+class SiLogApp extends StatelessWidget {
+  const SiLogApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'SiLog',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
-      home: const BerandaPage(),
-    );
-  }
-}
-
-class BerandaPage extends StatelessWidget {
-  const BerandaPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('SiLog - Modul 1')),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
-            Icon(Icons.local_shipping, size: 72),
-            SizedBox(height: 16),
-            Text(
-              'Sistem Informasi Logistik',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-            SizedBox(height: 8),
-            Text('Lingkungan pengembangan siap digunakan'),
-            SizedBox(height: 16),
-            Text('Nama: Richard Firmansyah', style: TextStyle(fontSize: 16)),
-            Text('NIM: 714240047', style: TextStyle(fontSize: 16)),
-            Text('Kelas: 3C-D4-TI', style: TextStyle(fontSize: 16)),
-          ],
-        ),
+    return ValueListenableBuilder<bool>(
+      valueListenable: modeGelap,
+      builder: (context, gelap, _) => MaterialApp(
+        title: 'SiLog',
+        debugShowCheckedModeBanner: false,
+        theme: _tema(Brightness.light),
+        darkTheme: _tema(Brightness.dark),
+        themeMode: gelap ? ThemeMode.dark : ThemeMode.light,
+        home: const DaftarPengirimanPage(),
       ),
     );
   }
