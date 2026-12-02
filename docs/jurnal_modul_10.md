@@ -6,7 +6,7 @@
 | --- | --- |
 | Nama | Richard Firmansyah |
 | NPM | 714240047 |
-| Kelas | [D4-TI-3C] |
+| Kelas | D4-TI-3C |
 | Modul | 10 - Pemanfaatan Fitur Perangkat |
 | Tanggal | 2 Desember 2026 |
 
@@ -14,12 +14,12 @@
 
 ## 2. Tujuan Praktikum
 
-1. Mengintegrasikan pemindai barcode/QR berbasis kamera menggunakan paket `mobile_scanner` untuk membaca kode barang beserta penanganan penolakan izin kamera tanpa menyebabkan aplikasi berhenti mendadak (*crash*).
-2. Menghubungkan hasil pemindaian QR berformat `kode;nama` dengan penyimpanan lokal `StokRepository` (Sembast) sehingga stok barang pada gudang aktif bertambah otomatis atau dibuat baru apabila belum terdaftar.
-3. Membangun layanan lokasi (`LayananLokasi`) di atas paket `geolocator` lengkap dengan pemeriksaan status layanan lokasi, permintaan izin bertahap, serta penanganan kondisi izin ditolak sementara maupun permanen (`LokasiDitolak`).
-4. Memvisualisasikan peta interaktif OpenStreetMap menggunakan `flutter_map` dan `latlong2` pada halaman `PetaArmadaPage` untuk menampilkan titik acuan gudang utama, posisi perangkat beserta ketelitian dan jarak ke gudang, serta penanda pengiriman berstatus `Diterima`.
-5. Mengimplementasikan fitur serah terima pada `DetailPengirimanPage` yang mencatat koordinat saat status diubah menjadi `Diterima` (dengan opsi cadangan tanpa koordinat apabila izin lokasi ditolak) serta pengambilan foto bukti serah terima melalui `image_picker` yang ditampilkan secara lintas platform menggunakan `Image.memory` (`Uint8List`).
-6. Memverifikasi kesesuaian perilaku aplikasi pada peramban Google Chrome (`flutter run -d chrome`), mencatat perbandingan perilaku Browser vs Android dan penyesuaian API paket terbaru, serta memastikan seluruh pengujian otomatis (`flutter analyze` dan `flutter test`) lulus.
+1. Mengintegrasikan pemindai barcode/QR berbasis kamera (`mobile_scanner`) dan menangani penolakan izin kamera agar aplikasi tetap berjalan normal.
+2. Menghubungkan hasil pindai berformat `kode;nama` dengan repositori stok lokal Sembast (`StokRepository`) pada gudang yang sedang aktif.
+3. Menerapkan layanan lokasi (`geolocator`) melalui `LayananLokasi` untuk memeriksa status GPS, meminta izin secara bertahap, serta menangani status `denied` dan `deniedForever`.
+4. Menampilkan peta OpenStreetMap (`flutter_map` + `latlong2`) pada `PetaArmadaPage` beserta posisi gudang acuan, posisi perangkat, jarak, dan titik pengiriman berstatus `Diterima`.
+5. Menyimpan koordinat terima dan foto bukti serah terima (`image_picker`) pada `DetailPengirimanPage` memakai `Uint8List` dan `Image.memory` agar kompatibel dengan Flutter Web.
+6. Menguji seluruh skenario langsung di Google Chrome (`flutter run -d chrome`), mencatat penyesuaian API paket terbaru serta perbedaan target Browser vs Android, dan memastikan `flutter analyze` serta `flutter test` lulus.
 
 ---
 
@@ -47,56 +47,53 @@
 
 ## 4. Langkah Kerja
 
-### 4.1 Persiapan Branch, Dependensi Fitur Perangkat, dan Deklarasi Izin Android
+### 4.1 Persiapan Branch, Dependensi, dan Izin Android
 
-1. Membuat dan berpindah ke cabang baru `praktikum/modul-10` dari cabang `praktikum/modul-09` untuk mengisolasi pengembangan fitur perangkat Modul 10.
-2. Menambahkan lima paket utama ke `pubspec.yaml`, yaitu `mobile_scanner: ^7.5.0`, `geolocator: ^14.1.2`, `flutter_map: ^8.4.0`, `latlong2: ^0.10.1`, dan `image_picker: ^1.2.4`, lalu menjalankan `flutter pub get`.
-3. Menambahkan deklarasi izin pada berkas `android/app/src/main/AndroidManifest.xml` di atas tag `<application>`, meliputi `android.permission.CAMERA`, `android.permission.INTERNET`, `android.permission.ACCESS_FINE_LOCATION`, dan `android.permission.ACCESS_COARSE_LOCATION` agar aplikasi tetap siap dibangun ke target Android.
+1. Membuat branch `praktikum/modul-10` dari `praktikum/modul-09`.
+2. Menambahkan `mobile_scanner`, `geolocator`, `flutter_map`, `latlong2`, dan `image_picker` ke `pubspec.yaml`, lalu menjalankan `flutter pub get`.
+3. Menambahkan izin `CAMERA`, `INTERNET`, `ACCESS_FINE_LOCATION`, dan `ACCESS_COARSE_LOCATION` pada `android/app/src/main/AndroidManifest.xml`.
 
-### 4.2 Pembuatan `PindaiPage` dan Integrasi Stok Gudang Aktif
+### 4.2 Pemindai QR (`PindaiPage`) dan Integrasi Stok Gudang
 
-1. Membuat berkas `lib/tampilan/pindai_page.dart` berisi `PindaiPage` dengan `MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates)`, tombol lampu kilat (`toggleTorch`) dan ganti kamera (`switchCamera`), peredam pengulangan (*debounce*) 800 ms agar satu QR tidak tercatat ganda dalam sekejap, daftar urutan bongkar muat, `errorBuilder` dua parameter `(context, error)` untuk menangani penolakan izin kamera tanpa *crash*, serta tombol **Selesai** yang mengembalikan `List<String>`.
-2. Menambahkan metode statis `parseHasilPindai(String mentah)` dan metode asinkron `tambahDariPindai(List<String> hasilPindai, {required String kodeGudang})` pada `lib/data/stok_repository.dart`. Format `kode;nama` dipecah menjadi `kodeBarang` dan `namaBarang`; jika kode sudah ada pada gudang aktif (pencocokan *case-insensitive*), jumlah stok ditambah 1 unit, dan jika belum ada, rekaman `Stok` baru dibuat otomatis.
-3. Menambahkan tombol ikon pemindai (`Icons.qr_code_scanner`, tooltip `'Pindai Kode Barang'`) pada `AppBar` `lib/tampilan/daftar_pengiriman_page.dart` dan `lib/tampilan/stok_page.dart`.
-4. Menguji langsung di Google Chrome dengan mengarahkan QR berisi teks `B-1024;Sepatu Lari Pria` ke kamera, menekan **Selesai**, memverifikasi pertambahan stok pada gudang `GD-BDG`, serta menguji skenario pemblokiran izin kamera melalui pengaturan situs Chrome.
+1. Membuat `lib/tampilan/pindai_page.dart` memakai `MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates)`, peredam jeda 800 ms, tombol lampu kilat serta ganti kamera, daftar urutan bongkar muat, dan `errorBuilder` dua parameter untuk pesan error izin.
+2. Menambahkan `parseHasilPindai` dan `tambahDariPindai` pada `lib/data/stok_repository.dart` untuk memecah string `kode;nama` dan menambah stok di gudang aktif.
+3. Menambahkan ikon pindai (`Icons.qr_code_scanner`) di `AppBar` `lib/tampilan/daftar_pengiriman_page.dart` dan `lib/tampilan/stok_page.dart`.
+4. Menguji di Chrome dengan QR `B-1024;Sepatu Lari Pria`, memeriksa pertambahan stok di `GD-BDG`, lalu menguji pemblokiran izin kamera di pengaturan situs Chrome.
 
 ![Gambar 1. Hasil pemindaian QR B-1024;Sepatu Lari Pria pada halaman PindaiPage di Google Chrome](bukti_visual_modul10/01_pindai_qr_berhasil.jpg)
 
-![Gambar 2. Stok barang Sepatu Lari Pria (B-1024) bertambah pada gudang aktif GD-BDG](bukti_visual_modul10/02_stok_bertambah_dari_pindai.png)
+![Gambar 2. Stok barang Sepatu Lari Pria (B-1024) pada gudang aktif GD-BDG menjadi 3 unit setelah penambahan](bukti_visual_modul10/02_stok_bertambah_dari_pindai.png)
 
-![Gambar 3. Penanganan penolakan izin kamera (permissionDenied) pada PindaiPage tanpa crash](bukti_visual_modul10/03_izin_kamera_ditolak.png)
+![Gambar 3. Tampilan error izin kamera (permissionDenied) pada PindaiPage saat kamera diblokir di Chrome](bukti_visual_modul10/03_izin_kamera_ditolak.png)
 
-### 4.3 Pembuatan `LayananLokasi`, `PetaArmadaPage`, dan Navigasi Posisi Armada
+### 4.3 Layanan Lokasi dan Peta Armada (`PetaArmadaPage`)
 
-1. Membuat berkas `lib/data/layanan_lokasi.dart` berisi kelas pengecualian `LokasiDitolak` (`pesan`, `permanen`) dan kelas `LayananLokasi` dengan metode `posisiSekarang()`, `pantauPosisi()`, `jarakMeter()`, dan `bukaPengaturanAplikasi()` (mengembalikan `false` pada platform web `kIsWeb`).
-2. Membuat berkas `lib/tampilan/peta_armada_page.dart` yang merender peta `FlutterMap` berpusat di titik acuan Gudang Utama Bandung (`LatLng(-6.8842, 107.5731)`), menampilkan `TileLayer` OpenStreetMap, `MarkerLayer` gudang (ikon `Icons.warehouse` coklat) dan posisi armada (`Icons.local_shipping` indigo), `PolylineLayer` penghubung gudang ke armada, `ExpandableAttributionLayer`, serta panel informasi koordinat, ketelitian (meter), dan jarak dari gudang (km).
-3. Menambahkan tombol ikon peta (`Icons.map_outlined`, tooltip `'Posisi Armada'`) pada `AppBar` `DaftarPengirimanPage` dengan meneruskan `_daftar` pengiriman.
-4. Menguji langsung di Google Chrome baik saat izin lokasi diblokir (memunculkan banner merah tanpa *crash*) maupun saat izin lokasi diberikan.
+1. Membuat `lib/data/layanan_lokasi.dart` berisi pengecualian `LokasiDitolak` dan kelas `LayananLokasi` (`posisiSekarang()`, `pantauPosisi()`, `jarakMeter()`, `bukaPengaturanAplikasi()`).
+2. Membuat `lib/tampilan/peta_armada_page.dart` dengan pusat awal Gudang Utama Bandung (`-6.8842, 107.5731`), `TileLayer` OpenStreetMap, marker gudang dan armada, `PolylineLayer`, `ExpandableAttributionLayer`, serta panel info koordinat, ketelitian, dan jarak.
+3. Menambahkan tombol ikon peta (`Icons.map_outlined`) di `AppBar` `DaftarPengirimanPage` sambil meneruskan daftar `_daftar`.
+4. Menguji kondisi izin lokasi diblokir dan diizinkan langsung di Google Chrome.
 
-![Gambar 4. Penanganan penolakan izin lokasi permanen pada PetaArmadaPage tanpa crash](bukti_visual_modul10/04_izin_lokasi_ditolak.png)
+![Gambar 4. Banner penolakan izin lokasi permanen pada PetaArmadaPage saat lokasi diblokir di Chrome](bukti_visual_modul10/04_izin_lokasi_ditolak.png)
 
-![Gambar 5. Tampilan peta OpenStreetMap, marker gudang dan armada, garis polyline, serta koordinat (-6.873432, 107.575486), ketelitian 40 meter, dan jarak 1.23 km](bukti_visual_modul10/05_peta_armada_koordinat.jpg)
+![Gambar 5. Peta OpenStreetMap menampilkan marker gudang, armada, polyline, koordinat (-6.873432, 107.575486), ketelitian 40 meter, dan jarak 1.23 km](bukti_visual_modul10/05_peta_armada_koordinat.jpg)
 
-### 4.4 Pencatatan Koordinat Status `Diterima` dan Foto Bukti Serah Terima
+### 4.4 Pencatatan Koordinat `Diterima` dan Foto Bukti Serah Terima
 
-1. Memperbarui model `lib/model/pengiriman.dart` untuk menyimpan kolom opsional `_latitudeDiterima`, `_longitudeDiterima`, `_ketelitianDiterima`, `_fotoBukti` (`Uint8List?`), dan `_namaFotoBukti`, serta menambahkan metode `tandaiDiterima({double? latitude, double? longitude, double? ketelitian})` dan `simpanFotoBukti(Uint8List bytes, {String? nama})`.
-2. Memperbarui `lib/tampilan/detail_pengiriman_page.dart` dengan tombol **Tandai Diterima** yang membaca posisi perangkat lewat `LayananLokasi.posisiSekarang()`, menampilkan informasi `Koordinat Terima` dan `Ketelitian`, menyediakan tombol cadangan **Tandai Diterima Tanpa Koordinat** bila lokasi gagal dibaca, serta bagian **Bukti Serah Terima** dengan tombol **Kamera** dan **Galeri** (`ImagePicker`) yang menampilkan pratinjau foto via `Image.memory`.
-3. Memperbarui `PetaArmadaPage` untuk menyaring pengiriman dengan `status == 'Diterima' && punyaKoordinatDiterima` dan menampilkannya sebagai marker hijau (`Icons.check_circle`) berlabel nomor resi beserta ringkasan jumlah titik serah terima.
-4. Menguji langsung di Chrome pada pengiriman `SLG-2026-0001`: menandai `Diterima`, memeriksa munculnya marker hijau pada `PetaArmadaPage`, serta mengunggah foto bukti serah terima dan melihat pratinjau beserta nama berkasnya.
+1. Menambah field opsional koordinat terima dan `_fotoBukti` (`Uint8List?`) beserta metode `tandaiDiterima` dan `simpanFotoBukti` pada `lib/model/pengiriman.dart`.
+2. Memperbarui `lib/tampilan/detail_pengiriman_page.dart` dengan tombol **Tandai Diterima**, opsi cadangan **Tandai Diterima Tanpa Koordinat**, serta tombol **Kamera** dan **Galeri** (`ImagePicker`) yang menampilkan pratinjau melalui `Image.memory`.
+3. Memperbarui `PetaArmadaPage` agar pengiriman berstatus `Diterima` yang memiliki koordinat tampil sebagai marker hijau (`Icons.check_circle`) berlabel nomor resi.
+4. Menguji pada resi `SLG-2026-0001` di Chrome: menandai `Diterima`, memeriksa marker hijau di peta, lalu memilih foto bukti serah terima.
 
-![Gambar 6. Perubahan status pengiriman SLG-2026-0001 menjadi Diterima disertai koordinat (-6.873455, 107.575502), ketelitian 40 meter, dan SnackBar konfirmasi](bukti_visual_modul10/06_detail_status_diterima.png)
+![Gambar 6. Detail pengiriman SLG-2026-0001 setelah ditandai Diterima dengan koordinat (-6.873455, 107.575502) dan ketelitian 40 meter](bukti_visual_modul10/06_detail_status_diterima.png)
 
-![Gambar 7. Penanda titik hijau (check_circle) berlabel SLG-2026-0001 dan ringkasan 1 pengiriman Diterima pada PetaArmadaPage](bukti_visual_modul10/07_peta_titik_hijau_diterima.jpg)
+![Gambar 7. Marker hijau check_circle berlabel SLG-2026-0001 pada PetaArmadaPage beserta ringkasan 1 pengiriman Diterima](bukti_visual_modul10/07_peta_titik_hijau_diterima.jpg)
 
-![Gambar 8. Pratinjau foto bukti serah terima (scaled_IMG_0643.png) pada halaman DetailPengirimanPage](bukti_visual_modul10/08_foto_bukti_serah_terima.jpg)
+![Gambar 8. Pratinjau foto bukti serah terima (scaled_IMG_0643.png) pada DetailPengirimanPage](bukti_visual_modul10/08_foto_bukti_serah_terima.jpg)
 
-### 4.5 Pengujian Otomatis (`flutter analyze` dan `flutter test`)
+### 4.5 Pengujian Otomatis
 
-1. Menyusun tiga berkas pengujian khusus Modul 10:
-   - `test/modul10_pindai_stok_test.dart`: menguji `parseHasilPindai`, `tambahDariPindai` (membuat baru dan menambah stok existing per gudang), `PindaiPage` (*debounce*, anti-duplikat, pengembalian daftar), dan keberadaan tombol QR.
-   - `test/modul10_lokasi_peta_test.dart`: menguji `LayananLokasi` dengan `GeolocatorPlatform` palsu untuk kondisi layanan nonaktif, `denied`, `deniedForever`, pembacaan `Position` + perhitungan jarak, serta widget `PetaArmadaPage`.
-   - `test/modul10_serah_terima_test.dart`: menguji metode model `tandaiDiterima` dan `simpanFotoBukti`, alur `DetailPengirimanPage` (dengan dan tanpa koordinat serta pratinjau foto), dan penyaringan marker hijau `Diterima` pada `PetaArmadaPage`.
-2. Menjalankan `flutter analyze` dan `flutter test` untuk memastikan seluruh analisis statis bersih dan 44 skenario pengujian lulus.
+1. Menambahkan tiga berkas pengujian: `test/modul10_pindai_stok_test.dart`, `test/modul10_lokasi_peta_test.dart`, dan `test/modul10_serah_terima_test.dart`.
+2. Menjalankan `flutter analyze` dan `flutter test` untuk memverifikasi analisis statis dan seluruh skenario unit serta widget test.
 
 ---
 
@@ -117,7 +114,7 @@ Penambahan empat izin perangkat (`CAMERA`, `INTERNET`, `ACCESS_FINE_LOCATION`, d
 
 ### 5.2 `lib/tampilan/pindai_page.dart`
 
-Halaman pemindai barcode/QR berbasis `MobileScanner` yang dilengkapi peredam pengulangan, daftar urutan bongkar muat, tombol lampu kilat dan ganti kamera, serta penanganan error izin kamera.
+Halaman pemindai barcode/QR berbasis `MobileScanner` dengan peredam pengulangan 800 ms, daftar urutan bongkar muat, tombol lampu kilat dan ganti kamera, serta penanganan error izin kamera.
 
 ```dart
 import 'package:flutter/material.dart';
@@ -644,6 +641,7 @@ class _PetaArmadaPageState extends State<PetaArmadaPage> {
 Penambahan atribut koordinat terima serta foto bukti (`Uint8List?`) pada `Pengiriman`, diikuti logika pengambilan lokasi, opsi tanpa koordinat, dan pengambilan foto di `DetailPengirimanPage`.
 
 ```dart
+// lib/model/pengiriman.dart
   double? _latitudeDiterima;
   double? _longitudeDiterima;
   double? _ketelitianDiterima;
@@ -652,6 +650,7 @@ Penambahan atribut koordinat terima serta foto bukti (`Uint8List?`) pada `Pengir
 ```
 
 ```dart
+// lib/model/pengiriman.dart
   double? get latitudeDiterima => _latitudeDiterima;
   double? get longitudeDiterima => _longitudeDiterima;
   double? get ketelitianDiterima => _ketelitianDiterima;
@@ -685,6 +684,7 @@ Penambahan atribut koordinat terima serta foto bukti (`Uint8List?`) pada `Pengir
 ```
 
 ```dart
+// lib/tampilan/detail_pengiriman_page.dart
   Future<void> _tandaiDiterima() async {
     setState(() {
       _membacaLokasi = true;
@@ -769,6 +769,7 @@ Penambahan atribut koordinat terima serta foto bukti (`Uint8List?`) pada `Pengir
 ```
 
 ```dart
+// lib/tampilan/detail_pengiriman_page.dart
             Text(
               'Bukti Serah Terima',
               style: Theme.of(context).textTheme.titleLarge,
@@ -884,88 +885,73 @@ Penambahan aksi pemindai QR dan peta armada pada `DaftarPengirimanPage`, serta a
 
 ## 6. Hasil Eksekusi dan Analisis
 
-### 6.1 Alur Pemindaian QR dan Integrasi Stok Gudang
+### 6.1 Pemindaian QR dan Penambahan Stok Gudang
 
-Saat QR code berisi `B-1024;Sepatu Lari Pria` diarahkan ke webcam pada `PindaiPage` di Google Chrome, `MobileScannerController` dengan mode `DetectionSpeed.noDuplicates` dan peredam 800 ms mendeteksi kode satu kali, menampilkan `Barang terpindai: 1` dan entri `B-1024;Sepatu Lari Pria` (`Urutan bongkar muat ke-1`) pada daftar hasil pindai (Gambar 1). Ketika tombol **Selesai** ditekan, `StokRepository.parseHasilPindai` memecah string pada pemisah `;` menjadi `kodeBarang: 'B-1024'` dan `namaBarang: 'Sepatu Lari Pria'`, kemudian `tambahDariPindai` memperbarui jumlah stok pada gudang aktif `GD-BDG` di IndexedDB Sembast menjadi `B-1024 - 3 unit` (Gambar 2).
+Saat QR `B-1024;Sepatu Lari Pria` diarahkan ke webcam pada `PindaiPage` di Chrome, daftar hasil langsung mencatat 1 item (`Urutan bongkar muat ke-1`) dan menahan pemindaian berulang selama 800 ms (Gambar 1). Setelah tombol **Selesai** ditekan, `StokRepository.tambahDariPindai` mencocokkan kode `B-1024` secara *case-insensitive* di gudang `GD-BDG`. Pada Gambar 2, jumlah `Sepatu Lari Pria` tercatat `3 unit` karena sebelumnya sudah ada 2 unit dari sesi uji coba terdahulu di IndexedDB Chrome, lalu bertambah 1 unit dari pemindaian terakhir.
 
 ### 6.2 Penanganan Penolakan Izin Kamera dan Lokasi
 
-1. **Penolakan Izin Kamera**: ketika izin kamera diblokir di pengaturan situs Chrome, `MobileScanner` memanggil `errorBuilder` dan menampilkan pesan informatif berbahasa Indonesia disertai kode galat `(permissionDenied)` tanpa menghentikan aplikasi (Gambar 3).
-2. **Penolakan Izin Lokasi**: ketika izin lokasi diblokir permanen di Chrome, `LayananLokasi.posisiSekarang()` melempar `LokasiDitolak(..., permanen: true)` yang ditangkap `PetaArmadaPage` untuk memunculkan banner merah `'Izin lokasi ditolak permanen. Aktifkan kembali melalui pengaturan perangkat.'` tanpa tombol `Buka Pengaturan` karena pengecekan `!kIsWeb` (Gambar 4). Pada `DetailPengirimanPage`, kondisi gagal lokasi juga menyediakan tombol alternatif **Tandai Diterima Tanpa Koordinat** agar operasional kurir tidak terhambat.
+1. Saat izin kamera diblokir di pengaturan situs Chrome, `MobileScanner` tetap terpasang dan `errorBuilder` menampilkan pesan berbahasa Indonesia dengan kode `(permissionDenied)` (Gambar 3).
+2. Saat izin lokasi diblokir permanen di Chrome, `LayananLokasi.posisiSekarang()` melempar `LokasiDitolak(..., permanen: true)`. Banner merah di bagian atas `PetaArmadaPage` menampilkan pesan galat tanpa tombol `Buka Pengaturan` karena cabang `!kIsWeb` aktif pada target browser (Gambar 4). Pada `DetailPengirimanPage`, kurir tetap dapat mengubah status menggunakan tombol **Tandai Diterima Tanpa Koordinat**.
 
-### 6.3 Pembacaan Koordinat, Ketelitian, Peta OpenStreetMap, dan Titik `Diterima`
+### 6.3 Pembacaan Koordinat, Peta OpenStreetMap, dan Titik `Diterima`
 
-Saat izin lokasi diberikan pada Chrome, menekan tombol **Baca Posisi Saya** di `PetaArmadaPage` memindahkan pusat peta ke lokasi perangkat pada zoom 14 dengan hasil terbaca `Koordinat: -6.873432, 107.575486`, `Ketelitian: 40 meter`, dan `Jarak dari gudang: 1.23 km` dari Gudang Utama Bandung (`-6.8842, 107.5731`) yang dihubungkan garis polyline indigo (Gambar 5). Selanjutnya, pada halaman detail `SLG-2026-0001`, menekan **Tandai Diterima** mengubah status menjadi `Diterima` dengan `Koordinat Terima: -6.873455, 107.575502`, `Ketelitian: 40 meter`, dan `SnackBar` konfirmasi (Gambar 6). Ketika kembali membuka `PetaArmadaPage`, titik hijau `check_circle` berlabel `SLG-2026-0001` beserta ringkasan `Titik serah terima (Diterima): 1 pengiriman` langsung tergambar pada peta (Gambar 7).
+Setelah izin lokasi diaktifkan di Chrome, tombol **Baca Posisi Saya** menggeser pusat peta ke koordinat perangkat `-6.873432, 107.575486` (zoom 14) dengan ketelitian `40 meter` dan jarak `1.23 km` dari Gudang Utama Bandung (`-6.8842, 107.5731`) (Gambar 5). Pada uji serah terima `SLG-2026-0001`, menekan **Tandai Diterima** merekam koordinat `-6.873455, 107.575502` dan ketelitian `40 meter` (Gambar 6). Saat `PetaArmadaPage` dibuka kembali, filter pengiriman berstatus `Diterima` memunculkan marker hijau `check_circle` berlabel `SLG-2026-0001` serta keterangan `Titik serah terima (Diterima): 1 pengiriman` (Gambar 7).
 
-### 6.4 Foto Bukti Serah Terima Berbasis `Uint8List`
+### 6.4 Pratinjau Foto Bukti Serah Terima
 
-Pemilihan foto melalui tombol **Galeri** atau **Kamera** pada `DetailPengirimanPage` membaca hasil `XFile` menjadi `Uint8List` menggunakan `berkas.readAsBytes()` lalu merendernya lewat `Image.memory`. Pendekatan berbasis byte ini membuat pratinjau foto (`scaled_IMG_0643.png`) tampil identik baik di Google Chrome maupun Android tanpa memerlukan `dart:io` `File` (Gambar 8).
+Pengujian langsung pada tahap ini dijalankan di Google Chrome (`flutter run -d chrome`). Berkas foto yang dipilih dari dialog browser dibaca melalui `XFile.readAsBytes()` menjadi `Uint8List` sehingga `Image.memory` bisa menampilkan pratinjau beserta nama berkas (`scaled_IMG_0643.png`) tanpa memakai tipe `File` dari `dart:io` (Gambar 8).
 
 ### 6.5 Catatan Penyesuaian API Paket Terbaru
 
 1. **`mobile_scanner 7.5.0`**:
-   - Properti `errorBuilder` pada `MobileScanner` menggunakan tanda tangan dua parameter `(BuildContext context, MobileScannerException error)` menggantikan tiga parameter lama `(context, error, child)`.
-   - Rincian alasan kegagalan dibaca melalui `error.errorCode.name` (contoh aktual di Chrome: `permissionDenied`), sedangkan pencegahan deteksi berulang diaktifkan melalui `MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates)`.
+   - Properti `errorBuilder` pada `MobileScanner` memakai dua parameter `(BuildContext context, MobileScannerException error)` menggantikan tiga parameter lama `(context, error, child)`.
+   - Jenis kesalahan dibaca melalui `error.errorCode.name`, sedangkan pencegahan baca berulang menggunakan `MobileScannerController(detectionSpeed: DetectionSpeed.noDuplicates)`.
 2. **`geolocator 14.1.2`**:
-   - Metode `Geolocator.getCurrentPosition` dan `Geolocator.getPositionStream` kini menerima parameter `locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, ...)` karena parameter lama `desiredAccuracy` telah dihapus pada versi mayor terbaru.
-   - Pemanggilan `Geolocator.openAppSettings()` dibungkus dengan pengecekan `if (kIsWeb) return false;` pada `LayananLokasi.bukaPengaturanAplikasi()` karena peramban web tidak mengizinkan aplikasi membuka pengaturan sistem secara terprogram.
+   - `Geolocator.getCurrentPosition` dan `Geolocator.getPositionStream` menggunakan `locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, ...)` karena parameter `desiredAccuracy` sudah dihapus.
+   - `Geolocator.openAppSettings()` dijaga dengan `if (kIsWeb) return false;` pada `LayananLokasi.bukaPengaturanAplikasi()` karena browser tidak mengizinkan aplikasi membuka pengaturan sistem secara terprogram.
 3. **`flutter_map 8.4.0` dan `latlong2 0.10.1`**:
-   - `MapOptions` menggunakan `initialCenter` dan `initialZoom` (menggantikan `center` dan `zoom` pada versi lawas), serta `Marker` menggunakan parameter `child:` (menggantikan `builder:`).
-   - Lapisan atribusi peta memakai `ExpandableAttributionLayer` dengan `initialExpansionDuration: null` dan `forceInitialExpansionDurationElapse: false` agar tidak meninggalkan timer aktif yang memicu kegagalan asersi saat `flutter test`.
-   - Pewarnaan semi-transparan pada label marker menggunakan `Colors.white.withValues(alpha: 0.85)` sesuai API Flutter terbaru, serta `TileLayer` menyertakan `userAgentPackageName: 'id.ac.ulbi.silog'` dan `tileProvider` opsional untuk pengujian widget.
+   - `MapOptions` memakai `initialCenter` dan `initialZoom`, sedangkan `Marker` memakai parameter `child:`.
+   - `ExpandableAttributionLayer` disetel dengan `initialExpansionDuration: null` dan `forceInitialExpansionDurationElapse: false` agar tidak meninggalkan timer aktif saat widget test selesai.
+   - Transparansi warna memakai `Colors.white.withValues(alpha: 0.85)`, dan `TileLayer` menyertakan `userAgentPackageName: 'id.ac.ulbi.silog'` serta `tileProvider` opsional untuk pengujian.
 4. **`image_picker 1.2.4`**:
-   - Berkas foto dibaca sebagai byte memori (`await berkas.readAsBytes()`) bersama `berkas.name`, sehingga komponen tampilan cukup memakai `Image.memory` tanpa percabangan kode `dart:io`.
+   - Hasil pemilihan foto dibaca langsung ke `Uint8List` melalui `berkas.readAsBytes()` sehingga tampilan tidak memerlukan percabangan `dart:io`.
 
 ### 6.6 Tabel Perbandingan Perilaku Browser (Google Chrome) vs Android
 
-| Aspek | Browser (Google Chrome / Flutter Web) | Android (Perangkat / Emulator) |
+Kolom Browser di bawah merupakan hasil pengamatan langsung di Google Chrome, sedangkan kolom Android dirangkum berdasarkan konfigurasi `AndroidManifest.xml` dan dokumentasi masing-masing plugin (belum diuji di perangkat Android fisik).
+
+| Aspek | Browser (Google Chrome / Flutter Web) | Android (Berdasarkan `AndroidManifest.xml` & Dokumentasi Plugin) |
 | --- | --- | --- |
-| Konteks Keamanan & Izin | Berjalan melalui Web API pada konteks aman (`localhost` atau HTTPS); izin dikelola per situs di address bar Chrome dan tidak memakai `AndroidManifest.xml`. | Menggunakan izin runtime Android yang dideklarasikan pada `AndroidManifest.xml` (`CAMERA`, `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`). |
-| Pemindai Kamera (`mobile_scanner`) | Memakai WebRTC `getUserMedia` + pustaka JS pemindai browser; memakai webcam laptop/PC sehingga fokus pada jarak dekat sangat bergantung kualitas webcam. | Memakai CameraX/ML Kit native dengan autofokus kamera ponsel sehingga deteksi QR/barcode jauh lebih cepat dan stabil. |
-| Lampu Kilat & Ganti Kamera | Tombol ikon tetap tampil di `AppBar`, tetapi kontrol lampu kilat umumnya tidak aktif pada webcam laptop dan ganti kamera bergantung jumlah kamera terpasang. | Mengontrol LED flash perangkat dan beralih antara kamera belakang dan depan secara native. |
-| Sumber Lokasi & Ketelitian (`geolocator`) | Menggunakan W3C Geolocation API peramban (Wi-Fi/IP triangulation); pada pengujian di Chrome menghasilkan ketelitian `40 meter`. | Menggunakan GPS/GNSS + sensor jaringan perangkat (`FusedLocationProvider`) dengan ketelitian yang dapat mencapai satuan meter di ruang terbuka. |
-| Tombol `Buka Pengaturan` saat `deniedForever` | Disembunyikan (`!kIsWeb`), pengguna mengubah izin langsung dari ikon pengaturan situs di bilah alamat Chrome lalu memuat ulang halaman. | Ditampilkan di banner error dan memanggil `Geolocator.openAppSettings()` untuk membuka menu App Info Android. |
-| Peta OpenStreetMap (`flutter_map`) | Mengunduh tile `tile.openstreetmap.org` melalui jaringan browser (memerlukan koneksi aktif serta mengandalkan aturan CORS server tile). | Mengunduh tile melalui klien HTTP native Flutter dengan izin `INTERNET` pada `AndroidManifest.xml`. |
-| Pengambilan Foto (`image_picker`) | Tombol **Kamera** maupun **Galeri** sama-sama membuka dialog pemilih berkas (*file picker*) sistem operasi komputer. | Tombol **Kamera** membuka aplikasi kamera perangkat, sedangkan tombol **Galeri** membuka pemilih media Android. |
-| Persistensi Data (`Stok` & `Pengiriman`) | `StokRepository` persisten di IndexedDB (`silog.db`), sedangkan daftar `Pengiriman` (status `Diterima`, koordinat, foto bukti) masih di memori dan hilang bila tab di-reload. | `StokRepository` persisten di berkas `silog.db` lokal (`path_provider`), sedangkan daftar `Pengiriman` tetap di memori selama proses aplikasi berjalan. |
+| Konteks Keamanan & Izin | Berjalan di konteks aman (`localhost` atau HTTPS); izin dikelola per situs di address bar Chrome dan tidak memakai `AndroidManifest.xml`. | Menggunakan izin runtime Android yang dideklarasikan pada `AndroidManifest.xml` (`CAMERA`, `INTERNET`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`). |
+| Pemindai Kamera (`mobile_scanner`) | Memakai WebRTC `getUserMedia` + pustaka pemindai JS melalui webcam laptop; fokus jarak dekat bergantung pada kualitas webcam. | Memakai CameraX/ML Kit native dengan autofokus kamera ponsel sehingga pembacaan QR/barcode lebih stabil. |
+| Lampu Kilat & Ganti Kamera | Tombol ikon tampil di `AppBar`, tetapi kontrol lampu kilat tidak berpengaruh pada webcam laptop dan ganti kamera bergantung jumlah kamera terpasang. | Mengontrol LED flash perangkat dan beralih antara kamera belakang dan depan secara native. |
+| Sumber Lokasi & Ketelitian (`geolocator`) | Memakai Geolocation API browser (Wi-Fi/IP triangulation); pada uji di Chrome terbaca ketelitian `40 meter`. | Memakai GPS/GNSS + sensor jaringan perangkat (`FusedLocationProvider`) dengan potensi ketelitian lebih tinggi di ruang terbuka. |
+| Tombol `Buka Pengaturan` saat `deniedForever` | Disembunyikan (`!kIsWeb`); pengguna mengubah izin dari ikon pengaturan situs di bilah alamat Chrome lalu me-reload halaman. | Ditampilkan di banner error dan memanggil `Geolocator.openAppSettings()` untuk membuka menu App Info Android. |
+| Peta OpenStreetMap (`flutter_map`) | Mengunduh tile `tile.openstreetmap.org` lewat jaringan browser dan bergantung pada kecepatan muat serta header CORS server tile. | Mengunduh tile lewat klien HTTP native dengan izin `INTERNET` di `AndroidManifest.xml`. |
+| Pengambilan Foto (`image_picker`) | Tombol **Kamera** dan **Galeri** sama-sama membuka dialog pemilih berkas (*file picker*) sistem operasi. | Tombol **Kamera** memanggil aplikasi kamera perangkat, sedangkan **Galeri** membuka pemilih media Android. |
+| Persistensi Data (`Stok` & `Pengiriman`) | `StokRepository` tersimpan di IndexedDB (`silog.db`), sedangkan status `Diterima`, koordinat, dan foto bukti di `Pengiriman` tersimpan di memori dan reset saat tab di-reload. | `StokRepository` tersimpan di berkas lokal `silog.db` (`path_provider`), sedangkan daftar `Pengiriman` tetap di memori selama proses aplikasi hidup. |
 
-### 6.7 Ringkasan Hasil Verifikasi Otomatis
+### 6.7 Verifikasi Otomatis
 
-1. **`flutter analyze`**: berjalan bersih tanpa peringatan maupun galat (`No issues found!`).
-2. **`flutter test`**: seluruh **44 dari 44** skenario pengujian pada proyek lulus tanpa kegagalan, mencakup:
-   - `test/modul10_pindai_stok_test.dart` (4 pengujian): pemecahan format `kode;nama`, penambahan stok gudang aktif, perilaku `PindaiPage`, dan navigasi tombol QR.
-   - `test/modul10_lokasi_peta_test.dart` (6 pengujian): seluruh skenario `LayananLokasi` (`nonaktif`, `denied`, `deniedForever`, `Position` + jarak), tampilan `PetaArmadaPage`, dan tombol navigasi `Posisi Armada`.
-   - `test/modul10_serah_terima_test.dart` (6 pengujian): metode `tandaiDiterima` dan `simpanFotoBukti`, serah terima di `DetailPengirimanPage` dengan dan tanpa koordinat, pratinjau foto bukti, dan penanda titik hijau `Diterima` pada `PetaArmadaPage`.
-   - Pengujian modul sebelumnya (`modul04_models_test.dart`, `modul05_layanan_test.dart`, `modul08_penyimpanan_test.dart`, `modul09_order_api_test.dart`, dan `widget_test.dart`) tetap lulus seluruhnya.
+1. **`flutter analyze`**: tidak ditemukan issue (`No issues found!`).
+2. **`flutter test`**: **44 dari 44** skenario pengujian lulus, terdiri atas `test/modul10_pindai_stok_test.dart` (4 pengujian), `test/modul10_lokasi_peta_test.dart` (6 pengujian), `test/modul10_serah_terima_test.dart` (6 pengujian), serta seluruh pengujian modul 04–09 dan `widget_test.dart`.
 
 ---
 
 ## 7. Jawaban Tugas Praktikum
 
-### 7.1 Integrasi Hasil Pemindaian QR ke Stok Gudang Aktif
+### 7.1 Mengapa Hasil Pindai Diurai dengan Format `kode;nama` dan Dicocokkan per Gudang?
 
-Hasil pemindaian pada `PindaiPage` dikembalikan sebagai `List<String>` saat pengguna menekan **Selesai**, kemudian diteruskan ke `StokRepository.tambahDariPindai(..., kodeGudang: ...)`. Setiap entri diurai oleh `parseHasilPindai`: apabila berformat `kode;nama` (misalnya `B-1024;Sepatu Lari Pria`), kode dan nama barang dipisahkan di sekitar titik koma; apabila tanpa titik koma, nama disamakan dengan kode. Selanjutnya sistem mencocokkan `kodeBarang` secara *case-insensitive* di gudang aktif (`GD-BDG`, `GD-JKT`, atau `GD-SBY`). Jika barang sudah ada, jumlah stoknya bertambah 1 unit; jika belum ada, rekaman `Stok` baru langsung disimpan ke Sembast.
+Pada QR logistik sederhana, membawa kode sekaligus nama (`B-1024;Sepatu Lari Pria`) memungkinkan barang baru langsung masuk ke Sembast tanpa harus mengisi formulir stok secara manual. Pencocokan di `StokRepository.tambahDariPindai` membatasi pencarian pada `kodeGudang` yang aktif dengan perbandingan huruf kapital (`toUpperCase()`), sehingga pemindaian barang yang sama di `GD-BDG` tidak menimpa stok `GD-JKT`, dan QR yang hanya berisi kode tetap terbaca melalui fallback `namaBarang = kodeBarang`.
 
-### 7.2 Pencatatan Koordinat Status `Diterima` dan Penanda Hijau pada `PetaArmadaPage`
+### 7.2 Bagaimana Alur Pencatatan Koordinat `Diterima` dan Penanganannya Saat Lokasi Gagal?
 
-Ketika tombol **Tandai Diterima** ditekan di `DetailPengirimanPage`, aplikasi memanggil `LayananLokasi.posisiSekarang()` untuk memperoleh `latitude`, `longitude`, dan `accuracy`, lalu menyimpannya melalui `Pengiriman.tandaiDiterima(...)`. Nilai `Koordinat Terima` dan `Ketelitian` langsung muncul di bagian `Informasi Pengiriman`. Saat pengguna membuka `PetaArmadaPage`, daftar pengiriman disaring dengan syarat `p.status == 'Diterima' && p.punyaKoordinatDiterima` dan dirender sebagai marker hijau (`Icons.check_circle`) disertai label nomor resi (misalnya `SLG-2026-0001`). Apabila izin lokasi ditolak, tombol cadangan **Tandai Diterima Tanpa Koordinat** tetap memungkinkan perubahan status tanpa *crash*.
+`Pengiriman.tandaiDiterima` menerima parameter koordinat bersifat opsional (`latitude`, `longitude`, `ketelitian`). Jika `LayananLokasi.posisiSekarang()` berhasil, koordinat tersimpan pada objek pengiriman dan otomatis ikut dirender oleh `PetaArmadaPage` saat `status == 'Diterima' && punyaKoordinatDiterima`. Jika izin lokasi ditolak, pesan error ditampilkan pada kartu peringatan disertai tombol **Tandai Diterima Tanpa Koordinat** sehingga proses serah terima tetap bisa diselesaikan.
 
-### 7.3 Pengambilan Foto Bukti Serah Terima (`image_picker` + `Image.memory`)
+### 7.3 Mengapa Bukti Foto Disimpan sebagai `Uint8List` dan Ditampilkan dengan `Image.memory`?
 
-Pada bagian **Bukti Serah Terima** di `DetailPengirimanPage`, tersedia tombol **Kamera** (`ImageSource.camera`) dan **Galeri** (`ImageSource.gallery`). Berkas yang dipilih dibatasi resolusinya (`maxWidth: 1280`, `imageQuality: 80`), dibaca menjadi `Uint8List` melalui `berkas.readAsBytes()`, dan disimpan bersama nama berkas lewat `Pengiriman.simpanFotoBukti(...)`. Widget `Image.memory` menampilkan pratinjau gambar setinggi 220 px disertai nama berkas di bawahnya, sehingga tidak bergantung pada tipe `File` dari `dart:io`.
-
-### 7.4 Tabel Ringkasan Skenario Pengujian Langsung di Google Chrome
-
-| No | Skenario Pengujian | Aksi / Masukan di Chrome | Hasil Aktual Teramati | Bukti Visual |
-| --- | --- | --- | --- | --- |
-| 1 | Pindai QR barang | Arahkan QR `B-1024;Sepatu Lari Pria` ke webcam di `PindaiPage` | `Barang terpindai: 1`, muncul item `B-1024;Sepatu Lari Pria` (`Urutan bongkar muat ke-1`) | `01_pindai_qr_berhasil.jpg` |
-| 2 | Penambahan stok gudang aktif | Tekan **Selesai** lalu buka `Stok Gudang GD-BDG` | `Sepatu Lari Pria` (`B-1024 - 3 unit`) tercatat pada gudang aktif `GD-BDG` | `02_stok_bertambah_dari_pindai.png` |
-| 3 | Penolakan izin kamera | Blokir **Camera** di pengaturan situs Chrome lalu buka `PindaiPage` | Tidak *crash*; tampil pesan akses kamera ditolak dengan kode `(permissionDenied)` | `03_izin_kamera_ditolak.png` |
-| 4 | Penolakan izin lokasi | Blokir **Location** di pengaturan situs Chrome lalu klik **Baca Posisi Saya** | Tidak *crash*; tampil banner merah `Izin lokasi ditolak permanen...` tanpa tombol `Buka Pengaturan` | `04_izin_lokasi_ditolak.png` |
-| 5 | Baca koordinat & peta armada | Izinkan lokasi lalu klik **Baca Posisi Saya** di `PetaArmadaPage` | Peta OSM menampilkan marker gudang, armada, polyline, koordinat `-6.873432, 107.575486`, ketelitian `40 meter`, jarak `1.23 km` | `05_peta_armada_koordinat.jpg` |
-| 6 | Ubah status `Diterima` berkoordinat | Buka `SLG-2026-0001` lalu klik **Tandai Diterima** | Status menjadi `Diterima`, tampil `Koordinat Terima: -6.873455, 107.575502`, `Ketelitian: 40 meter`, dan `SnackBar` | `06_detail_status_diterima.png` |
-| 7 | Titik hijau `Diterima` di peta | Kembali ke daftar lalu buka **Posisi Armada** | Muncul marker hijau `check_circle` berlabel `SLG-2026-0001` dan teks `Titik serah terima (Diterima): 1 pengiriman` | `07_peta_titik_hijau_diterima.jpg` |
-| 8 | Foto bukti serah terima | Buka `SLG-2026-0001`, pilih foto melalui tombol **Galeri** (`scaled_IMG_0643.png`) | Pratinjau foto tampil pada bagian `Bukti Serah Terima` beserta nama file `scaled_IMG_0643.png` | `08_foto_bukti_serah_terima.jpg` |
+Flutter Web tidak mendukung konstruktor `File` dari `dart:io` maupun widget `Image.file`. Dengan membaca `XFile.readAsBytes()` menjadi `Uint8List` dan menampilkannya lewat `Image.memory`, komponen `DetailPengirimanPage` maupun model `Pengiriman` tetap satu jalur kode lintas platform tanpa perlu impor bersyarat (`conditional import`).
 
 ---
 
@@ -973,14 +959,14 @@ Pada bagian **Bukti Serah Terima** di `DetailPengirimanPage`, tersedia tombol **
 
 ### 8.1 Kesimpulan
 
-Pemanfaatan fitur perangkat pada aplikasi SiLog (Modul 10) telah berhasil diimplementasikan dan diuji pada cabang `praktikum/modul-10`. Fitur pemindaian QR (`mobile_scanner`), layanan lokasi dan penanganan izin (`geolocator`), peta interaktif OpenStreetMap (`flutter_map` + `latlong2`), pencatatan koordinat serah terima status `Diterima`, serta pratinjau foto bukti (`image_picker` + `Image.memory`) berjalan lancar di Google Chrome tanpa *crash* meskipun izin kamera atau lokasi ditolak. Seluruh kode lolos pemeriksaan `flutter analyze` dan lulus 44 skenario pengujian `flutter test`.
+Seluruh fitur perangkat Modul 10—pemindaian QR ke stok gudang (`mobile_scanner`), layanan lokasi dan penanganan izin (`geolocator`), peta armada serta penanda `Diterima` (`flutter_map` + `latlong2`), dan foto bukti serah terima (`image_picker` + `Image.memory`)—telah berjalan pada aplikasi SiLog di Google Chrome, bersih pada `flutter analyze`, dan lulus 44 skenario `flutter test`.
 
-### 8.2 Kendala dan Penyelesaian
+### 8.2 Kendala dan Penyesuaian Teknis
 
-1. **Perubahan Breaking API Paket Terbaru**: parameter `desiredAccuracy` pada `geolocator 14.1.2`, tanda tangan 3 parameter pada `errorBuilder` `mobile_scanner 7.5.0`, serta properti `builder`/`center`/`zoom` pada `flutter_map 8.4.0` sudah diganti. Masalah diselesaikan dengan menyesuaikan ke `LocationSettings`, `errorBuilder: (context, error)`, `initialCenter`/`initialZoom`, dan `Marker(child: ...)`.
-2. **Timer Aktif `ExpandableAttributionLayer` pada Widget Test**: konfigurasi bawaan `ExpandableAttributionLayer` memicu error timer tertunda saat pengujian widget selesai. Masalah diselesaikan dengan menetapkan `initialExpansionDuration: null` dan `forceInitialExpansionDurationElapse: false`.
-3. **Perbedaan Perilaku Web saat Pengujian di Chrome**: fungsi `Geolocator.openAppSettings()` tidak tersedia di peramban dan `ImageSource.camera` pada `image_picker` membuka pemilih berkas desktop. Penanganan dilakukan dengan penjagaan `kIsWeb` di `LayananLokasi` serta penyimpanan foto berbasis byte memori `Uint8List`.
-4. **Status `Pengiriman` Bersifat In-Memory saat Reload Browser**: memuat ulang halaman Chrome saat mengganti izin lokasi mengembalikan daftar `Pengiriman` ke `dataPengiriman` awal. Urutan pengujian disusun agar verifikasi penolakan izin dijalankan terlebih dahulu sebelum skenario pencatatan `Diterima` dan foto bukti.
+1. **Perubahan API pada versi paket terbaru**: `geolocator 14.1.2` menghapus parameter `desiredAccuracy`, `mobile_scanner 7.5.0` mengubah tanda tangan `errorBuilder` menjadi dua parameter, dan `flutter_map 8.4.0` mengganti properti `center`/`zoom`/`builder` pada `MapOptions` dan `Marker`. Seluruh pemanggilan disesuaikan ke API terbaru masing-masing paket.
+2. **Timer tertunda di widget test `PetaArmadaPage`**: `ExpandableAttributionLayer` secara bawaan menyalakan timer animasi yang memicu kegagalan test saat widget dibongkar. Hal ini dihindari dengan menyetel `initialExpansionDuration: null` dan `forceInitialExpansionDurationElapse: false`.
+3. **Keterbatasan platform Web saat pengujian**: `Geolocator.openAppSettings()` tidak bisa dipanggil di browser sehingga tombol `Buka Pengaturan` disembunyikan lewat `!kIsWeb`, sedangkan tombol `Kamera` dan `Galeri` dari `image_picker` di Chrome sama-sama membuka pemilih berkas sistem operasi.
+4. **Data `Pengiriman` masih in-memory**: saat menguji pergantian izin situs Chrome yang memicu reload halaman, status `Diterima` dan foto bukti kembali ke nilai awal `dataPengiriman`. Oleh sebab itu, skenario penolakan izin dijalankan terlebih dahulu sebelum skenario serah terima.
 
 ---
 
@@ -990,10 +976,10 @@ Pemanfaatan fitur perangkat pada aplikasi SiLog (Modul 10) telah berhasil diimpl
 - **Riwayat Commit (`git log --oneline -n 6`):**
 
 ```text
+877a389 docs(modul-10): lengkapi bukti visual, jurnal, dan PDF modul 10
 f69a415 feat(modul-10): catat koordinat Diterima di peta dan foto bukti serah terima
 32c924f feat(modul-10): tambah LayananLokasi, PetaArmadaPage, dan navigasi peta
 ad1e4fa feat(modul-10): tambah PindaiPage dan integrasi stok gudang aktif
 4031197 chore(modul-10): setup branch, dependensi fitur perangkat, dan izin AndroidManifest
 7a0b465 chore: pindahkan seluruh dokumen praktikum ke folder docs
-867f84c docs(modul-09): lengkapi bukti visual dan ekspor PDF jurnal modul 09
 ```
