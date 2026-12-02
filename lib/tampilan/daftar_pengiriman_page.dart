@@ -58,7 +58,11 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
         builder: (_) => DetailPengirimanPage(pengiriman: pengiriman),
       ),
     );
-    if (dihapus != true || !mounted) return;
+    if (!mounted) return;
+    if (dihapus != true) {
+      setState(() {});
+      return;
+    }
     setState(() => _daftar.remove(pengiriman));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('Pengiriman ${pengiriman.resi} dihapus')),
@@ -124,7 +128,9 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
             icon: const Icon(Icons.map_outlined),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute(builder: (_) => const PetaArmadaPage()),
+              MaterialPageRoute(
+                builder: (_) => PetaArmadaPage(daftarPengiriman: _daftar),
+              ),
             ),
           ),
           IconButton(

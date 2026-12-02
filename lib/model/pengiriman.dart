@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'barang.dart';
 import 'gudang.dart';
 import 'pelanggan.dart';
@@ -19,6 +21,11 @@ class Pengiriman {
   final DateTime tanggalKirim;
   final Pelanggan pelanggan;
   String _status;
+  double? _latitudeDiterima;
+  double? _longitudeDiterima;
+  double? _ketelitianDiterima;
+  Uint8List? _fotoBukti;
+  String? _namaFotoBukti;
 
   Pengiriman({
     required this.resi,
@@ -29,7 +36,17 @@ class Pengiriman {
     required this.tanggalKirim,
     required this.pelanggan,
     String status = 'Draft',
+    double? latitudeDiterima,
+    double? longitudeDiterima,
+    double? ketelitianDiterima,
+    Uint8List? fotoBukti,
+    String? namaFotoBukti,
   }) : _status = _statusAwal(status) {
+    _latitudeDiterima = latitudeDiterima;
+    _longitudeDiterima = longitudeDiterima;
+    _ketelitianDiterima = ketelitianDiterima;
+    _fotoBukti = fotoBukti;
+    _namaFotoBukti = namaFotoBukti;
     if (jumlah <= 0) {
       throw ArgumentError('Jumlah barang harus lebih besar dari nol');
     }
@@ -51,7 +68,36 @@ class Pengiriman {
 
   String get status => _status;
 
+  double? get latitudeDiterima => _latitudeDiterima;
+  double? get longitudeDiterima => _longitudeDiterima;
+  double? get ketelitianDiterima => _ketelitianDiterima;
+  bool get punyaKoordinatDiterima =>
+      _latitudeDiterima != null && _longitudeDiterima != null;
+  Uint8List? get fotoBukti => _fotoBukti;
+  String? get namaFotoBukti => _namaFotoBukti;
+
   double get nilaiBarang => barang.nilaiTotal(jumlah);
+
+  void tandaiDiterima({
+    double? latitude,
+    double? longitude,
+    double? ketelitian,
+  }) {
+    ubahStatus('Diterima');
+    if (latitude != null && longitude != null) {
+      _latitudeDiterima = latitude;
+      _longitudeDiterima = longitude;
+      _ketelitianDiterima = ketelitian;
+    }
+  }
+
+  void simpanFotoBukti(Uint8List bytes, {String? nama}) {
+    if (bytes.isEmpty) {
+      throw ArgumentError('Data foto bukti tidak boleh kosong');
+    }
+    _fotoBukti = bytes;
+    _namaFotoBukti = nama;
+  }
 
   void ubahStatus(String statusBaru) {
     final indeksSaatIni = _urutanStatus.indexOf(_status);

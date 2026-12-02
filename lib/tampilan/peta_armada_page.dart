@@ -5,15 +5,18 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../data/layanan_lokasi.dart';
+import '../model/pengiriman.dart';
 
 class PetaArmadaPage extends StatefulWidget {
   const PetaArmadaPage({
     super.key,
     this.layanan,
+    this.daftarPengiriman = const [],
     @visibleForTesting this.tileProvider,
   });
 
   final LayananLokasi? layanan;
+  final List<Pengiriman> daftarPengiriman;
   final TileProvider? tileProvider;
 
   @override
@@ -75,6 +78,9 @@ class _PetaArmadaPageState extends State<PetaArmadaPage> {
             _posisiSaya!.latitude,
             _posisiSaya!.longitude,
           );
+    final titikDiterima = widget.daftarPengiriman
+        .where((p) => p.status == 'Diterima' && p.punyaKoordinatDiterima)
+        .toList();
 
     return Scaffold(
       appBar: AppBar(
@@ -150,6 +156,38 @@ class _PetaArmadaPageState extends State<PetaArmadaPage> {
                           color: Colors.indigo,
                         ),
                       ),
+                    for (final p in titikDiterima)
+                      Marker(
+                        point: LatLng(p.latitudeDiterima!, p.longitudeDiterima!),
+                        width: 110,
+                        height: 56,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle,
+                              size: 30,
+                              color: Colors.green,
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                                vertical: 1,
+                              ),
+                              color: Colors.white.withValues(alpha: 0.85),
+                              child: Text(
+                                p.resi,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                   ],
                 ),
                 if (_posisiSaya != null)
@@ -184,6 +222,13 @@ class _PetaArmadaPageState extends State<PetaArmadaPage> {
                   Text(
                     'Jarak dari gudang: '
                     '${(jarak! / 1000).toStringAsFixed(2)} km',
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (titikDiterima.isNotEmpty) ...[
+                  Text(
+                    'Titik serah terima (Diterima): '
+                    '${titikDiterima.length} pengiriman',
                   ),
                   const SizedBox(height: 8),
                 ],
