@@ -9,6 +9,7 @@ import '../widget/kartu_pengiriman.dart';
 import 'detail_pengiriman_page.dart';
 import 'form_pengiriman_page.dart';
 import 'order_page.dart';
+import 'peta_armada_page.dart';
 import 'pindai_page.dart';
 import 'stok_page.dart';
 
@@ -117,6 +118,14 @@ class _DaftarPengirimanPageState extends State<DaftarPengirimanPage> {
             tooltip: 'Pindai Kode Barang',
             icon: const Icon(Icons.qr_code_scanner),
             onPressed: _bukaPindai,
+          ),
+          IconButton(
+            tooltip: 'Posisi Armada',
+            icon: const Icon(Icons.map_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PetaArmadaPage()),
+            ),
           ),
           IconButton(
             tooltip: 'Order Layanan Web',
